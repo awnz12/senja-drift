@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENJA DRIFT — Sunset Coast Rally</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #14092b; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #wrap { position: relative; width: 1280px; height: 480px; max-width: 100vw; }
+  canvas#game { display: block; width: 1280px; height: 480px; max-width: 100%; }
+  .hud {
+    position: absolute;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.7);
+    pointer-events: none;
+    user-select: none;
+  }
+  #lap {
+    top: 12px; left: 14px;
+    font-size: 30px; font-weight: 800; letter-spacing: 1px;
+  }
+  #pos {
+    top: 48px; left: 14px;
+    font-size: 22px; font-weight: 700; color: #ffd23e;
+  }
+  #timebox { top: 12px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #best { font-size: 15px; color: #ffd9a0; font-variant-numeric: tabular-nums; }
+  #speedbox { top: 12px; right: 16px; text-align: right; }
+  #speed { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  #speed-unit { font-size: 14px; color: #ffd9a0; }
+  #nitrobox {
+    top: 64px; left: 50%; transform: translateX(-50%);
+    width: 280px; text-align: center;
+  }
+  #nitro-label { font-size: 13px; font-weight: 700; letter-spacing: 2px; color: #9be7ff; }
+  #nitro-bar {
+    height: 12px; margin-top: 3px;
+    background: rgba(0,0,0,0.55);
+    border: 1px solid rgba(255,255,255,0.5); border-radius: 6px;
+    overflow: hidden;
+  }
+  #nitro-fill {
+    height: 100%; width: 60%;
+    background: linear-gradient(90deg, #37e6ff, #2e9bff);
+    transition: width 0.15s;
+  }
+  #nitro-fill.active { background: linear-gradient(90deg, #ff9f1c, #ff2e63); }
+  #msg {
+    top: 38%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 26px; font-weight: 800; color: #fff;
+    text-align: center; width: 100%;
+  }
+  #minimap-wrap {
+    bottom: 12px; right: 14px;
+    background: rgba(10, 8, 24, 0.55);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 8px; padding: 4px;
+  }
+  #minimap { display: block; width: 200px; height: 92px; }
+  #minimap-label { font-size: 11px; letter-spacing: 2px; color: #ffd9a0; text-align: center; }
+  #controls {
+    bottom: 12px; left: 14px; font-size: 12px; color: rgba(255,255,255,0.85);
+    line-height: 1.5; pointer-events: auto;
+  }
+  #controls button {
+    pointer-events: auto; cursor: pointer;
+    background: rgba(10,8,24,0.6); color: #fff;
+    border: 1px solid rgba(255,255,255,0.5); border-radius: 6px;
+    padding: 3px 8px; margin-right: 6px; font-size: 12px;
+  }
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(12, 6, 28, 0.72);
+    text-align: center; z-index: 5;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 {
+    font-size: 58px; font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(180deg, #ffd23e, #ff5a1f);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .overlay h2 { font-size: 18px; font-weight: 600; color: #ffd9a0; margin-top: 4px; letter-spacing: 4px; }
+  .overlay p { margin-top: 14px; font-size: 16px; color: #eee; line-height: 1.6; }
+  .overlay .keys { font-size: 14px; color: #cbb; }
+  .overlay .big { font-size: 22px; font-weight: 800; margin-top: 16px; color: #ffd23e; }
+  #results h1 { font-size: 44px; }
+  .res-row { font-size: 20px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .res-row b { color: #ffd23e; }
+  #touch { display: none; }
+  @media (pointer: coarse) {
+    #touch {
+      display: flex; position: absolute; bottom: 8px; left: 0; right: 0;
+      justify-content: space-between; padding: 0 10px; z-index: 4;
+    }
+    #touch button {
+      background: rgba(10,8,24,0.55); color: #fff; font-size: 20px;
+      border: 1px solid rgba(255,255,255,0.6); border-radius: 10px;
+      padding: 10px 16px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div class="hud" id="lap">LAP 1/3</div>
+  <div class="hud" id="pos">POS 8/8</div>
+  <div class="hud" id="timebox"><div id="time">00:00.000</div><div id="best">BEST --:--.---</div></div>
+  <div class="hud" id="speedbox"><span id="speed">0</span> <span id="speed-unit">km/h</span></div>
+  <div class="hud" id="nitrobox">
+    <div id="nitro-label">NITRO — SHIFT</div>
+    <div id="nitro-bar"><div id="nitro-fill"></div></div>
+  </div>
+  <div class="hud" id="msg"></div>
+  <div class="hud" id="minimap-wrap">
+    <canvas id="minimap" width="200" height="92"></canvas>
+    <div id="minimap-label">SUNSET COAST</div>
+  </div>
+  <div class="hud" id="controls">
+    <button id="mute-btn">SUARA: ON (M)</button>
+    <button id="restart-btn">RESTART (R)</button>
+    <span>↑ gas · ↓ rem · ← → belok · Shift nitro · P jeda</span>
+  </div>
+
+  <div id="touch">
+    <div>
+      <button data-touch="left">◀</button>
+      <button data-touch="right">▶</button>
+    </div>
+    <div>
+      <button data-touch="brake">REM</button>
+      <button data-touch="nitro">N2O</button>
+      <button data-touch="gas">GAS</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="title">
+    <h1>SENJA DRIFT</h1>
+    <h2>SUNSET COAST RALLY</h2>
+    <p>Balapan 3 lap di tepi pantai saat matahari terbenam.<br>
+    Salip 7 rival, hemat nitro untuk lurusan pantai, jangan keluar aspal.</p>
+    <p class="keys">↑ / W gas &nbsp;·&nbsp; ↓ / S rem &nbsp;·&nbsp; ← → / A D belok &nbsp;·&nbsp; Shift nitro &nbsp;·&nbsp; P jeda &nbsp;·&nbsp; R restart</p>
+    <div class="big">Tekan tombol apa pun untuk mulai</div>
+  </div>
+
+  <div class="overlay hidden" id="results">
+    <h1 id="res-title">Balapan selesai!</h1>
+    <div class="res-row">Posisi akhir: <b id="res-pos">—</b></div>
+    <div class="res-row">Total waktu: <b id="res-time">—</b></div>
+    <div class="res-row">Lap tercepat: <b id="res-best">—</b></div>
+    <div class="big">Tekan R untuk balapan lagi</div>
+  </div>
+
+  <div class="overlay hidden" id="pause">
+    <h1>JEDA</h1>
+    <p>Klik di sini atau tekan P untuk lanjut</p>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
